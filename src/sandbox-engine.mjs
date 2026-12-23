@@ -958,6 +958,69 @@ function matchHeaderRulesForPreview(pathname, rules, isExternalTunnel = false) {
   return matched;
 }
 
+function stripScriptAndStyleBodies(html) {
+  const src = String(html || '');
+  const lower = src.toLowerCase();
+  let out = '';
+  let pos = 0;
+
+  while (pos < src.length) {
+    const nextScript = lower.indexOf('<script', pos);
+    const nextStyle = lower.indexOf('<style', pos);
+    let hit = -1;
+    let tagName = '';
+
+    if (nextScript !== -1 && (nextStyle === -1 || nextScript < nextStyle)) {
+      hit = nextScript;
+      tagName = 'script';
+    } else if (nextStyle !== -1) {
+      hit = nextStyle;
+      tagName = 'style';
+    }
+
+    if (hit === -1) {
+      out += src.slice(pos);
+      break;
+    }
+
+    const afterTag = lower[hit + 1 + tagName.length] || '';
+    if (afterTag && !/[\s>/]/.test(afterTag)) {
+      out += src.slice(pos, hit + 1);
+      pos = hit + 1;
+      continue;
+    }
+
+    out += src.slice(pos, hit);
+    const openEnd = src.indexOf('>', hit);
+    if (openEnd === -1) break;
+
+    // Keep <script ...> opening tag so external src="..." links are still verified
+    if (tagName === 'script') {
+      out += src.slice(hit, openEnd + 1);
+    }
+
+    const closeMarker = '</' + tagName;
+    let searchFrom = openEnd + 1;
+    let closeEnd = -1;
+    while (searchFrom < src.length) {
+      const cIdx = lower.indexOf(closeMarker, searchFrom);
+      if (cIdx === -1) break;
+      const afterClose = lower[cIdx + closeMarker.length] || '';
+      if (!afterClose || /[\s>]/.test(afterClose)) {
+        const gt = src.indexOf('>', cIdx + closeMarker.length);
+        closeEnd = gt === -1 ? src.length : gt + 1;
+        break;
+      }
+      searchFrom = cIdx + closeMarker.length;
+    }
+
+    if (closeEnd === -1) break;
+    pos = closeEnd;
+  }
+
+  return out;
+}
+
 function runStaticSmokeTest(outDir) {
   const results = { routesChecked: 0, assetsVerified: 0, brokenLinks: [] };
   const checkedAssets = new Set();
@@ -1005,9 +1068,7 @@ function runStaticSmokeTest(outDir) {
         const rel = path.relative(outDir, full).replace(/\\/g, '/');
         try {
           const rawHtml = fs.readFileSync(full, 'utf-8');
-          const markupOnly = rawHtml
-            .replace(/<script\b([^>]*)>[\s\S]*?<\/script>/gi, '<script $1></script>')
-            .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
+          const markupOnly = stripScriptAndStyleBodies(rawHtml);
           const tagAttrRegex = /<(?:script|link|img|a|source|iframe)\b[^>]*?\b(?:src|href)=["']([^"']+)["'][^>]*>/gi;
           let m;
           while ((m = tagAttrRegex.exec(markupOnly)) !== null) {
@@ -1503,43 +1564,113 @@ function tokenizeCommandLine(cmdStr) {
   return args;
 }
 
-function quoteForWinCmd(arg) {
-  const s = String(arg ?? '');
-  if (/[\r\n\0&|<>^%!]/.test(s)) {
-    throw new Error(`Blocked unsafe shell metacharacter in argument: ${s}`);
-  }
-  return `"${s.replace(/"/g, '""')}"`;
+const ALLOWED_TOOL_BINARIES = new Map([
+  ['node', 'node'],
+  ['npm', 'npm'],
+  ['npx', 'npx'],
+  ['pnpm', 'pnpm'],
+  ['yarn', 'yarn'],
+  ['bun', 'bun'],
+  ['hugo', 'hugo'],
+  ['zola', 'zola'],
+  ['mkdocs', 'mkdocs'],
+  ['bundle', 'bundle'],
+  ['jekyll', 'jekyll'],
+  ['php', 'php'],
+  ['python', 'python'],
+  ['python3', 'python3'],
+  ['py', 'py'],
+  ['go', 'go'],
+  ['cargo', 'cargo'],
+  ['deno', 'deno'],
+  ['dotnet', 'dotnet'],
+  ['uvicorn', 'uvicorn'],
+  ['flask', 'flask']
+]);
+
+function sanitizeSpawnArgs(args = []) {
+  return (Array.isArray(args) ? args : []).map((arg) => {
+    const s = String(arg ?? '');
+    if (/[\r\n\0]/.test(s)) {
+      throw new Error('Blocked unsafe control character in build argument.');
+    }
+    return s;
+  });
+}
+
+function resolveBundledNpmCli(toolName) {
+  const fileName = toolName === 'npx' ? 'npx-cli.js' : 'npm-cli.js';
+  const nodeDir = path.dirname(process.execPath);
+  const candidates = [
+    path.join(nodeDir, 'node_modules', 'npm', 'bin', fileName),
+    path.resolve(nodeDir, '..', 'lib', 'node_modules', 'npm', 'bin', fileName)
+  ];
+  return candidates.find((p) => fs.existsSync(p)) || '';
+}
+
+function resolveCmdShimWithoutShell(cmdFilePath) {
+  const dir = path.dirname(cmdFilePath);
+  try {
+    const content = fs.readFileSync(cmdFilePath, 'utf-8');
+    const jsMatch = content.match(/%~?dp0[\\/]([^\s"']+\.(?:cjs|mjs|js))/i);
+    if (jsMatch) {
+      const scriptPath = path.resolve(dir, jsMatch[1].replace(/\\/g, path.sep));
+      if (isPathStrictlyInside(dir, scriptPath) && fs.existsSync(scriptPath)) {
+        return { bin: process.execPath, prefixArgs: [scriptPath] };
+      }
+    }
+    const rubyExe = path.join(dir, 'ruby.exe');
+    const stubPath = path.join(dir, path.basename(cmdFilePath).replace(/\.(cmd|bat)$/i, ''));
+    if (fs.existsSync(rubyExe) && fs.existsSync(stubPath)) {
+      return { bin: rubyExe, prefixArgs: [stubPath] };
+    }
+  } catch {}
+  return null;
 }
 
 function resolveSafeSpawn(rawBin, args = []) {
-  if (process.platform !== 'win32') {
-    return { bin: rawBin, args, options: { shell: false } };
+  const baseNoExt = path.basename(String(rawBin || '').trim()).toLowerCase().replace(/\.(cmd|bat|exe)$/i, '');
+  const canonicalBin = ALLOWED_TOOL_BINARIES.get(baseNoExt);
+  if (!canonicalBin) {
+    throw new Error(`Blocked unsupported executable "${String(rawBin || '').slice(0, 60)}". Only allowlisted dev toolchains are permitted.`);
   }
-  const baseNoExt = String(rawBin || '').toLowerCase().replace(/\.(cmd|bat|exe)$/i, '');
-  if (baseNoExt === 'npm' || baseNoExt === 'npx') {
-    const cliFile = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', `${baseNoExt}-cli.js`);
-    if (fs.existsSync(cliFile)) {
-      return { bin: process.execPath, args: [cliFile, ...args], options: { shell: false } };
+
+  const safeArgs = sanitizeSpawnArgs(args);
+
+  if (canonicalBin === 'node') {
+    return { bin: process.execPath, args: safeArgs, options: { shell: false } };
+  }
+  if (canonicalBin === 'npm' || canonicalBin === 'npx') {
+    const cliFile = resolveBundledNpmCli(canonicalBin);
+    if (cliFile) {
+      return { bin: process.execPath, args: [cliFile, ...safeArgs], options: { shell: false } };
     }
   }
-  let resolved = rawBin;
+
+  if (process.platform !== 'win32') {
+    return { bin: canonicalBin, args: safeArgs, options: { shell: false } };
+  }
+
   try {
-    const out = execFileSync('where.exe', [rawBin], { encoding: 'utf-8', windowsHide: true, timeout: 4000 });
+    const out = execFileSync('where.exe', [canonicalBin], { encoding: 'utf-8', windowsHide: true, timeout: 4000 });
     const hits = out.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && fs.existsSync(l));
     const exeHit = hits.find((h) => h.toLowerCase().endsWith('.exe'));
+    if (exeHit) {
+      return { bin: exeHit, args: safeArgs, options: { shell: false } };
+    }
     const cmdHit = hits.find((h) => /\.(cmd|bat)$/i.test(h));
-    if (exeHit) resolved = exeHit;
-    else if (cmdHit) resolved = cmdHit;
-  } catch {}
-  if (!/\.(cmd|bat)$/i.test(resolved)) {
-    return { bin: resolved, args, options: { shell: false } };
+    if (cmdHit) {
+      const direct = resolveCmdShimWithoutShell(cmdHit);
+      if (direct) {
+        return { bin: direct.bin, args: [...direct.prefixArgs, ...safeArgs], options: { shell: false } };
+      }
+      throw new Error(`Cannot invoke batch shim "${canonicalBin}" without a shell. Install its native .exe or Node CLI shim.`);
+    }
+  } catch (err) {
+    if (err && /Cannot invoke batch shim/.test(err.message)) throw err;
   }
-  const cmdLine = [quoteForWinCmd(resolved), ...args.map(quoteForWinCmd)].join(' ');
-  return {
-    bin: process.env.ComSpec || 'cmd.exe',
-    args: ['/d', '/s', '/c', `"${cmdLine}"`],
-    options: { shell: false, windowsVerbatimArguments: true }
-  };
+
+  return { bin: `${canonicalBin}.exe`, args: safeArgs, options: { shell: false } };
 }
 
 export function runCommandStreaming(cmdArrayOrStr, cwdDir, {
@@ -1744,11 +1875,10 @@ export async function runSandboxBuild(sourceDir, options = {}) {
       detected.mode = options.customMode;
     }
     if (options.selectedScript && detected.packageManager) {
-      detected.defaultBuildCmd = `${detected.packageManager} run ${options.selectedScript}`;
-    }
-    if (options.customBuildCmd) {
-      if (detected.mode === 'ssr') detected.liveCmd = options.customBuildCmd;
-      else detected.defaultBuildCmd = options.customBuildCmd;
+      const scriptIdx = (detected.buildScripts || []).indexOf(String(options.selectedScript).trim());
+      if (scriptIdx >= 0) {
+        detected.defaultBuildCmd = `${detected.packageManager} run ${detected.buildScripts[scriptIdx]}`;
+      }
     }
     if (options.customOutputDir) detected.outputDir = options.customOutputDir;
     if (typeof options.spaFallback === 'boolean') sandboxState.spaFallback = options.spaFallback;
@@ -2048,11 +2178,14 @@ export function runDependencyAudit(repoDir) {
     if (!resolved || !fs.existsSync(path.join(resolved, 'package.json'))) {
       return resolve({ ok: false, error: 'No package.json found for dependency CVE scan.' });
     }
-    const spec = resolveSafeSpawn('npm', ['audit', '--json']);
+    const npmCliFile = resolveBundledNpmCli('npm');
+    if (!npmCliFile) {
+      return resolve({ ok: false, error: 'Bundled npm CLI not found next to Node.js executable.' });
+    }
     execFile(
-      spec.bin,
-      spec.args,
-      { cwd: resolved, windowsHide: true, timeout: 45000, maxBuffer: 4 * 1024 * 1024, env: buildScrubbedChildEnv(), ...spec.options },
+      process.execPath,
+      [npmCliFile, 'audit', '--json'],
+      { cwd: resolved, windowsHide: true, timeout: 45000, maxBuffer: 4 * 1024 * 1024, env: buildScrubbedChildEnv(), shell: false },
       (_err, stdout) => {
         const parsed = safeJsonParse(stdout);
         if (!parsed || !parsed.metadata) {

@@ -653,6 +653,32 @@
     .hint-banner { display: none; padding: 10px 13px; border-radius: 11px; border: 1px solid rgba(51, 154, 240, 0.4); background: rgba(51, 154, 240, 0.09); font-size: 0.77rem; line-height: 1.45; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
     .quit-warn-box { display: none; margin-bottom: 12px; padding: 9px 12px; border-radius: 10px; background: rgba(250, 82, 82, 0.12); border: 1px solid rgba(250, 82, 82, 0.45); color: var(--red); font-size: 0.78rem; font-weight: 700; }
     @media (max-width: 720px) { .share-mode-grid, .auth-pill-row { grid-template-columns: 1fr; } }
+    /* __dryrunDeployLiveConsoleV1 */
+    #deploy-live-console-card { flex: 1 1 auto; min-height: 240px; display: flex; flex-direction: column; gap: 8px; padding: 11px 13px; }
+    .deploy-terminal-box {
+      flex: 1 1 auto; min-height: 180px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--term-bg); color: #DFD8CF; padding: 10px 13px;
+      font-family: Consolas, 'Courier New', monospace; font-size: 0.77rem; line-height: 1.5;
+      overflow-y: auto; white-space: pre-wrap; word-break: break-word; user-select: text;
+    }
+    .deploy-terminal-box .log-cf-sub {
+      margin-left: 14px; padding-left: 10px; border-left: 2px solid rgba(51, 154, 240, 0.45);
+      color: #C7D4E2; font-size: 0.74rem;
+    }
+    .deploy-terminal-box .log-cf-sub.log-stderr,
+    .deploy-terminal-box .log-cf-sub.log-error { border-left-color: rgba(250, 82, 82, 0.7); color: #FF8787; }
+    html[data-theme="light"] .deploy-terminal-box { background: #ffffff; color: #1e293b; border-color: #cbd5e1; }
+    html[data-theme="light"] .deploy-terminal-box .log-info { color: #1d4ed8; }
+    html[data-theme="light"] .deploy-terminal-box .log-cmd { color: #c2410c; }
+    html[data-theme="light"] .deploy-terminal-box .log-success { color: #15803d; }
+    html[data-theme="light"] .deploy-terminal-box .log-stderr,
+    html[data-theme="light"] .deploy-terminal-box .log-error { color: #b91c1c; }
+    html[data-theme="light"] .deploy-terminal-box .log-cf-sub { color: #334155; border-left-color: #60a5fa; }
+    html[data-theme="light"] .deploy-terminal-box .log-cf-sub.log-stderr,
+    html[data-theme="light"] .deploy-terminal-box .log-cf-sub.log-error { color: #b91c1c; border-left-color: #ef4444; }
+    details.deploy-history-drawer { flex: 0 0 auto; margin-bottom: 0; background: var(--panel); border: 1.5px solid var(--border); border-radius: 12px; padding: 9px 13px; }
+    details.deploy-history-drawer summary { font-size: 0.74rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    details.deploy-history-drawer[open] summary { color: var(--ink); }
   </style>
 </head>
 <body>
@@ -1186,18 +1212,39 @@
           </div>
         </div>
 
-        <div class="card-box">
-          <div class="section-head">
-            <span>&#x1F552; Recent Commit History</span>
-            <button type="button" id="load-history-btn">Refresh</button>
+        <div class="card-box" id="deploy-live-console-card">
+          <div class="section-head" style="flex-wrap:wrap;">
+            <div class="row-group">
+              <span>&#x1F4DF; Live GitHub &amp; Cloudflare Console</span>
+              <span id="deploy-console-pill" class="badge">Idle</span>
+            </div>
+            <div class="row-group">
+              <button type="button" class="dep-ch-btn btn-active" data-dep-ch="deploy" style="padding:3px 9px;font-size:0.7rem;">Git &amp; Cloudflare</button>
+              <button type="button" class="dep-ch-btn" data-dep-ch="build-deploy" style="padding:3px 9px;font-size:0.7rem;">Build + Deploy</button>
+              <button type="button" class="dep-ch-btn" data-dep-ch="all" style="padding:3px 9px;font-size:0.7rem;">All</button>
+              <button type="button" id="dep-err-only-btn" style="padding:3px 9px;font-size:0.7rem;">Errors Only: OFF</button>
+              <button type="button" id="dep-clear-btn" style="padding:3px 9px;font-size:0.7rem;">Clear</button>
+              <button type="button" id="dep-copy-btn" style="padding:3px 9px;font-size:0.7rem;">&#x1F4CB; Copy</button>
+            </div>
           </div>
+          <div class="deploy-terminal-box" id="deploy-terminal-output"></div>
+        </div>
+
+        <details class="adv-drawer deploy-history-drawer" id="deploy-history-drawer">
+          <summary>
+            <span>&#x1F552; Recent Commit History <span id="deploy-history-count" style="color:var(--accent);font-weight:800;"></span></span>
+            <div class="row-group">
+              <button type="button" id="load-history-btn" style="padding:2px 9px;font-size:0.7rem;">Refresh</button>
+              <span style="font-size:0.69rem;text-transform:none;letter-spacing:0;">Expand &#x25BE;</span>
+            </div>
+          </summary>
           <div style="max-height:220px;overflow-y:auto;">
             <table class="data-table" id="git-history-table">
               <thead><tr><th>ID</th><th>Date</th><th>Author</th><th>Message</th><th>Undo</th></tr></thead>
               <tbody></tbody>
             </table>
           </div>
-        </div>
+        </details>
       </div>
     </section>
 
@@ -1757,6 +1804,7 @@
       showingPreview: false,
       basePreviewUrl: '',
       basePreviewOrigin: '',
+      previewRoutes: ['/'],
       previewMode: 'static',
       vpMode: 'desktop',
       vpRotated: false,
@@ -1801,6 +1849,7 @@
         if ($('source-path-input').value.trim()) $('deploy-repo-select').value = $('source-path-input').value.trim();
         inspectSelectedDeployRepo();
         loadGitHistory();
+        if (typeof window.__renderDeployConsole === 'function') window.__renderDeployConsole();
       }
       if (tabName === 'share') {
         refreshTunnelStatus();
@@ -2221,8 +2270,12 @@
     }
 
     function loadPreviewRoute(route) {
-      if (!state.basePreviewUrl) return;
-      const url = `${state.basePreviewUrl}${route || '/'}${route.includes('?') ? '&' : '?'}t=${Date.now()}`;
+      if (!state.basePreviewUrl || !state.basePreviewOrigin) return;
+      const allowed = Array.isArray(state.previewRoutes) && state.previewRoutes.length ? state.previewRoutes : ['/'];
+      const idx = allowed.indexOf(typeof route === 'string' ? route : '/');
+      const safeRoute = idx >= 0 ? allowed[idx] : '/';
+      const sep = safeRoute.includes('?') ? '&' : '?';
+      const url = `${state.basePreviewUrl}${safeRoute}${sep}t=${Date.now()}`;
       $('preview-iframe').src = url;
       if (state.vpMode === 'split') {
         $('preview-iframe-tablet').src = url;
@@ -2879,6 +2932,7 @@
       const res = await api('/api/git-history', 'POST', { repoDir, limit: 15 });
       const tbody = document.querySelector('#git-history-table tbody');
       tbody.replaceChildren();
+      if ($('deploy-history-count')) $('deploy-history-count').textContent = res.ok && res.commits?.length ? `(${res.commits.length})` : '';
       if (!res.ok || !res.commits?.length) {
         tbody.appendChild(el('tr', {}, [el('td', { colSpan: 5, text: res.error || 'No commits found.', style: 'color:var(--muted);' })]));
         return;
@@ -3272,6 +3326,7 @@
       const item = { ts: data.ts, type: data.type || 'stdout', channel: data.channel || 'sandbox', text: data.text || '' };
       state.logEntries.push(item);
       if (state.logEntries.length > 2000) state.logEntries.shift();
+      if (typeof window.__appendDeployConsole === 'function') window.__appendDeployConsole(item);
 
       const kw = ($('log-search-input').value || '').trim().toLowerCase();
       const visible =
@@ -3314,7 +3369,10 @@
 
         const rSel = $('route-select');
         rSel.replaceChildren();
-        (d.audit?.routes || ['/']).forEach((r) => rSel.appendChild(el('option', { value: r, text: r === '/' ? '/ (Home)' : r })));
+        const discovered = (Array.isArray(d.audit?.routes) && d.audit.routes.length ? d.audit.routes : ['/'])
+          .filter((r) => typeof r === 'string' && r.startsWith('/') && !r.startsWith('//'));
+        state.previewRoutes = discovered.length ? discovered : ['/'];
+        state.previewRoutes.forEach((r) => rSel.appendChild(el('option', { value: r, text: r === '/' ? '/ (Home)' : r })));
 
         state.showingPreview = true;
         $('setup-view').style.display = 'none';
@@ -3348,12 +3406,15 @@
         const strip = $('cf-stage-strip');
         strip.replaceChildren(el('span', { text: `⏱️ ${d.elapsed} [${d.stageName}: ${d.stageStatus}]`, style: 'font-size:0.74rem;font-weight:800;color:var(--yellow);margin-right:6px;' }));
         (d.stages || []).forEach((s) => strip.appendChild(el('span', { className: `cf-stage-pill ${s.status || ''}`, text: s.name })));
+        if ($('deploy-console-pill')) { $('deploy-console-pill').textContent = `Cloudflare: ${d.stageName}`; $('deploy-console-pill').className = 'badge warn'; }
       } else if (d.state === 'cf-failed') {
         state.lastFailedCfDeploymentId = d.deploymentId;
         $('cf-retry-btn').style.display = 'inline-flex';
+        if ($('deploy-console-pill')) { $('deploy-console-pill').textContent = `Failed: ${d.stageName}`; $('deploy-console-pill').className = 'badge danger'; }
         toast(`Cloudflare build failed at ${d.stageName}.`, 'error');
       } else if (d.state === 'cf-complete') {
         $('cf-retry-btn').style.display = 'none';
+        if ($('deploy-console-pill')) { $('deploy-console-pill').textContent = 'Cloudflare Live'; $('deploy-console-pill').className = 'badge live'; }
         toast('Cloudflare deployment live & Rolling Baseline auto-updated!', 'success');
       }
     });
@@ -3914,28 +3975,120 @@
       new MutationObserver(syncColorScheme).observe(document.body, { attributes: true, attributeFilter: ['data-theme', 'class'] });
       syncColorScheme();
 
-      // Stretch Recent Git Commit History card to fill blank space at bottom of Cloud Deploy tab
-      const historyTable = $('git-history-table');
-      if (historyTable) {
-        const scrollWrap = historyTable.parentElement;
-        const card = scrollWrap ? scrollWrap.parentElement : null;
-        if (scrollWrap) scrollWrap.classList.add('deploy-history-scroll');
-        if (card) {
-          card.classList.add('deploy-history-card');
-          let node = card.parentElement;
-          while (node && node !== document.body) {
-            const idCls = (node.id || '') + ' ' + (typeof node.className === 'string' ? node.className : '');
-            if (/deploy|tab-pane|mode-panel|view-pane/i.test(idCls)) {
-              node.classList.add('cloud-deploy-fill');
-              break;
-            }
-            node.style.display = 'flex';
-            node.style.flexDirection = 'column';
-            node.style.flex = '1 1 auto';
-            node.style.minHeight = '0';
-            node = node.parentElement;
+      // Stretch Live GitHub & Cloudflare Console card to fill main vertical space on Publish tab
+      const deployCard = $('deploy-live-console-card');
+      const deployOut = $('deploy-terminal-output');
+      if (deployCard && deployOut) {
+        deployCard.classList.add('deploy-history-card');
+        deployOut.classList.add('deploy-history-scroll');
+        let node = deployCard.parentElement;
+        while (node && node !== document.body) {
+          const idCls = (node.id || '') + ' ' + (typeof node.className === 'string' ? node.className : '');
+          if (/deploy|tab-pane|mode-panel|view-pane/i.test(idCls)) {
+            node.classList.add('cloud-deploy-fill');
+            break;
           }
+          node.style.display = 'flex';
+          node.style.flexDirection = 'column';
+          node.style.flex = '1 1 auto';
+          node.style.minHeight = '0';
+          node = node.parentElement;
         }
+
+        let depChannelMode = 'deploy';
+        let depErrorsOnly = false;
+        let depClearedIdx = 0;
+
+        const matchesDepFilter = (item) => {
+          if (depChannelMode === 'deploy' && item.channel !== 'deploy') return false;
+          if (depChannelMode === 'build-deploy' && item.channel !== 'deploy' && item.channel !== 'sandbox') return false;
+          if (depErrorsOnly && item.type !== 'stderr' && item.type !== 'error') return false;
+          return true;
+        };
+
+        const makeDepLogNode = (item) => {
+          const rawText = String(item.text || '');
+          const isCfSubset = rawText.startsWith('   \u2502 ') || rawText.startsWith('\u2502 ');
+          const displayTxt = isCfSubset
+            ? rawText.replace(/^\s*\u2502\s*/, '')
+            : `[${item.ts}] [${String(item.channel || 'deploy').toUpperCase()}] ${rawText}`;
+          return el('div', {
+            className: `log-line log-${item.type || 'stdout'}${isCfSubset ? ' log-cf-sub' : ''}`,
+            text: displayTxt
+          });
+        };
+
+        const showEmptyHint = () => {
+          deployOut.appendChild(el('div', {
+            className: 'log-line',
+            style: 'color:var(--muted);',
+            text: 'Ready \u2014 click Pull Latest Updates, Push to GitHub, Push & Track Cloudflare, or Watch Live Build to stream live GitHub & Cloudflare logs here.'
+          }));
+        };
+
+        const renderDeployConsole = () => {
+          deployOut.replaceChildren();
+          const slice = state.logEntries.slice(depClearedIdx).filter(matchesDepFilter);
+          if (slice.length === 0) {
+            showEmptyHint();
+            return;
+          }
+          slice.forEach((it) => deployOut.appendChild(makeDepLogNode(it)));
+          deployOut.scrollTop = deployOut.scrollHeight;
+        };
+
+        const appendDeployConsole = (item) => {
+          if (!matchesDepFilter(item)) return;
+          if (deployOut.childElementCount === 1 && deployOut.firstElementChild.textContent.startsWith('Ready \u2014')) {
+            deployOut.replaceChildren();
+          }
+          deployOut.appendChild(makeDepLogNode(item));
+          while (deployOut.childElementCount > 1500) deployOut.firstElementChild.remove();
+          deployOut.scrollTop = deployOut.scrollHeight;
+        };
+
+        window.__renderDeployConsole = renderDeployConsole;
+        window.__appendDeployConsole = appendDeployConsole;
+
+        document.querySelectorAll('.dep-ch-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            depChannelMode = btn.getAttribute('data-dep-ch') || 'deploy';
+            document.querySelectorAll('.dep-ch-btn').forEach((x) => x.classList.toggle('btn-active', x === btn));
+            renderDeployConsole();
+          });
+        });
+        if ($('dep-err-only-btn')) {
+          $('dep-err-only-btn').addEventListener('click', () => {
+            depErrorsOnly = !depErrorsOnly;
+            $('dep-err-only-btn').textContent = depErrorsOnly ? 'Errors Only: ON' : 'Errors Only: OFF';
+            $('dep-err-only-btn').classList.toggle('btn-active', depErrorsOnly);
+            renderDeployConsole();
+          });
+        }
+        if ($('dep-clear-btn')) {
+          $('dep-clear-btn').addEventListener('click', () => {
+            depClearedIdx = state.logEntries.length;
+            renderDeployConsole();
+          });
+        }
+        if ($('dep-copy-btn')) {
+          $('dep-copy-btn').addEventListener('click', async () => {
+            const txt = state.logEntries.slice(depClearedIdx).filter(matchesDepFilter)
+              .map((it) => `[${it.ts}] [${String(it.channel || 'deploy').toUpperCase()}] ${it.text}`).join('\n');
+            await navigator.clipboard.writeText(txt || '');
+            toast('Deploy console logs copied!', 'success');
+          });
+        }
+        if ($('load-history-btn')) {
+          $('load-history-btn').addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); });
+        }
+        ['git-pull-btn', 'git-push-btn', 'push-and-track-btn', 'gh-pages-btn', 'cf-watch-btn', 'cf-retry-btn'].forEach((id) => {
+          const b = $(id);
+          if (b) b.addEventListener('click', () => {
+            if ($('deploy-console-pill')) { $('deploy-console-pill').textContent = 'Streaming...'; $('deploy-console-pill').className = 'badge warn'; }
+          });
+        });
+        renderDeployConsole();
       }
     })();
 
@@ -4093,7 +4246,7 @@
           if ($('tm-fail')) $('tm-fail').textContent = '0';
           if ($('tm-alerts')) $('tm-alerts').textContent = '0';
           if ($('tm-alert-pill')) $('tm-alert-pill').classList.remove('tm-alert-hot');
-          if ($('tun-visitors-strip')) { $('tun-visitors-strip').classList.remove('has-rows'); $('tun-visitors-strip').innerHTML = ''; }
+          if ($('tun-visitors-strip')) { $('tun-visitors-strip').classList.remove('has-rows'); $('tun-visitors-strip').replaceChildren(); }
           return;
         }
 
@@ -4133,20 +4286,23 @@
 
         const strip = $('tun-visitors-strip');
         if (strip) {
+          strip.replaceChildren();
           if (!rows.length) {
             strip.classList.remove('has-rows');
-            strip.innerHTML = '';
           } else {
             strip.classList.add('has-rows');
-            strip.innerHTML = rows.slice(0, 12).map((v) => {
+            rows.slice(0, 12).forEach((v) => {
               const dotCls = v.liveStatus === 'active' ? 'tm-dot-active' : (v.liveStatus === 'idle' ? 'tm-dot-idle' : 'tm-dot-left');
               const ageLabel = v.liveAgeSec < 60 ? (v.liveAgeSec + 's ago') : (Math.floor(v.liveAgeSec / 60) + 'm ago');
-              return '<span class="tm-visitor-chip" title="Status: ' + escHtml(v.liveStatus) + ' | Views: ' + Number(v.pageViews || 0) + '">' +
-                '<span class="tm-dot ' + dotCls + '"></span>' +
-                '<span>' + escHtml(v.maskedIp) + '</span>' +
-                '<span class="tm-visitor-meta">' + escHtml(v.browser) + ' | ' + escHtml(v.lastRoute) + ' | ' + ageLabel + '</span>' +
-              '</span>';
-            }).join('');
+              strip.appendChild(el('span', {
+                className: 'tm-visitor-chip',
+                title: 'Status: ' + String(v.liveStatus || '') + ' | Views: ' + Number(v.pageViews || 0)
+              }, [
+                el('span', { className: 'tm-dot ' + dotCls }),
+                el('span', { text: String(v.maskedIp || '') }),
+                el('span', { className: 'tm-visitor-meta', text: String(v.browser || '') + ' | ' + String(v.lastRoute || '') + ' | ' + ageLabel })
+              ]));
+            });
           }
         }
       }

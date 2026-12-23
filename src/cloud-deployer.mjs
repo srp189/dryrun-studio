@@ -676,6 +676,42 @@ export function startCloudflareLivePoller(accountId, projectName, apiToken, repo
   const displayedStages = new Set();
   const startTimeMs = Date.now();
   let pollInFlight = false;
+  let trackedDepId = '';
+  let streamedLogCount = 0;
+  let lastLogFetchMs = 0;
+  let allFetchedLogLines = [];
+
+  const fmtStageDur = (stageObj) => {
+    const sMs = stageObj?.started_on ? new Date(stageObj.started_on).getTime() : 0;
+    const eMs = stageObj?.ended_on ? new Date(stageObj.ended_on).getTime() : 0;
+    const durSec = (sMs && eMs) ? Math.max(0, Math.round((eMs - sMs) / 1000)) : 0;
+    return durSec >= 60 ? `${Math.floor(durSec / 60)}m ${durSec % 60}s` : `${durSec}s`;
+  };
+
+  const streamBuildSubsetLogs = async (depId, forceFetch = false) => {
+    const now = Date.now();
+    if (!forceFetch && now - lastLogFetchMs < 2500) return allFetchedLogLines;
+    lastLogFetchMs = now;
+    try {
+      const logUrlPath = `/client/v4/accounts/${encodeURIComponent(accountId)}/pages/projects/${encodeURIComponent(projectName)}/deployments/${encodeURIComponent(depId)}/history/logs`;
+      const logResp = await cfApiRequest('GET', logUrlPath, apiToken, null, 12000);
+      const logEntries = logResp.data?.result?.data || [];
+      if (!Array.isArray(logEntries) || logEntries.length === 0) return allFetchedLogLines;
+
+      allFetchedLogLines = logEntries.map((item) => `${item.ts || ''}  ${stripAnsiCodes(item.line || '')}`);
+      if (logEntries.length > streamedLogCount) {
+        const fresh = logEntries.slice(streamedLogCount);
+        for (const entry of fresh) {
+          const cleanLine = stripAnsiCodes(entry.line || '').trimEnd();
+          if (!cleanLine.trim()) continue;
+          const isErrLine = /\b(error|failed|exception|fatal|err!|cannot find)\b/i.test(cleanLine);
+          sendLog(`   \u2502 ${cleanLine}`, isErrLine ? 'stderr' : 'stdout', 'deploy');
+        }
+        streamedLogCount = logEntries.length;
+      }
+    } catch {}
+    return allFetchedLogLines;
+  };
 
   sendLog(`Connecting to Cloudflare Pages project "${projectName}" (Account: ${accountId.slice(0, 6)}...)...`, 'info', 'deploy');
 
@@ -699,20 +735,60 @@ export function startCloudflareLivePoller(accountId, projectName, apiToken, repo
       const stages = dep.stages || [];
       const currentStageName = dep.latest_stage?.name || 'queued';
       const currentStatus = dep.latest_stage?.status || 'active';
+      const shortCommit = dep.deployment_trigger?.metadata?.commit_hash?.slice(0, 7) || '';
+      const commitMsg = dep.deployment_trigger?.metadata?.commit_message || '';
+
+      if (dep.id !== trackedDepId) {
+        trackedDepId = dep.id;
+        displayedStages.clear();
+        streamedLogCount = 0;
+        lastLogFetchMs = 0;
+        allFetchedLogLines = [];
+        sendLog(`[CLOUDFLARE] Tracking deployment ${dep.id.slice(0, 8)}${shortCommit ? ` (${shortCommit})` : ''}${commitMsg ? ` \u2014 ${commitMsg}` : ''}`, 'cmd', 'deploy');
+      }
 
       const elapsedSec = Math.floor((Date.now() - startTimeMs) / 1000);
       const elapsedFormatted = `${String(Math.floor(elapsedSec / 60)).padStart(2, '0')}:${String(elapsedSec % 60).padStart(2, '0')}`;
 
+      const buildStage = stages.find((s) => s.name === 'build');
+      const deployStage = stages.find((s) => s.name === 'deploy');
+      const isTerminal = (currentStageName === 'deploy' && currentStatus === 'success') || currentStatus === 'failure' || currentStatus === 'canceled';
+      const buildHasStarted = Boolean((buildStage && buildStage.started_on) || currentStageName === 'build' || currentStageName === 'deploy');
+
+      // 1. Pre-build stages and 'build' stage start
       for (const s of stages) {
+        if (s.name === 'deploy') continue;
         if (s.started_on && !displayedStages.has(s.name)) {
           sendLog(`[${new Date(s.started_on).toLocaleTimeString('en-IN', { hour12: false })}] Stage '${s.name}' started...`, 'info', 'deploy');
           displayedStages.add(s.name);
         }
-        if (s.ended_on && !displayedStages.has(`${s.name}-done`)) {
-          const durSec = Math.max(0, Math.round((new Date(s.ended_on).getTime() - new Date(s.started_on).getTime()) / 1000));
-          const durFmt = durSec >= 60 ? `${Math.floor(durSec / 60)}m ${durSec % 60}s` : `${durSec}s`;
-          sendLog(`[${new Date(s.ended_on).toLocaleTimeString('en-IN', { hour12: false })}] Stage '${s.name}' completed in ${durFmt}`, 'success', 'deploy');
+        if (s.name !== 'build' && s.ended_on && !displayedStages.has(`${s.name}-done`)) {
+          sendLog(`[${new Date(s.ended_on).toLocaleTimeString('en-IN', { hour12: false })}] Stage '${s.name}' completed in ${fmtStageDur(s)}`, s.status === 'failure' ? 'error' : 'success', 'deploy');
           displayedStages.add(`${s.name}-done`);
+        }
+      }
+
+      // 2. Stream live Cloudflare build logs strictly as an indented subset under Stage 'build'
+      const buildJustEnded = Boolean(buildStage && buildStage.ended_on && !displayedStages.has('build-done'));
+      if (buildHasStarted && (!displayedStages.has('build-done') || isTerminal)) {
+        await streamBuildSubsetLogs(dep.id, buildJustEnded || isTerminal);
+      }
+
+      // 3. Emit Stage 'build' completion after all subset build lines are printed
+      if (buildStage && buildStage.ended_on && !displayedStages.has('build-done')) {
+        sendLog(`[${new Date(buildStage.ended_on).toLocaleTimeString('en-IN', { hour12: false })}] Stage 'build' completed in ${fmtStageDur(buildStage)}`, buildStage.status === 'failure' ? 'error' : 'success', 'deploy');
+        displayedStages.add('build-done');
+      }
+
+      // 4. Emit Stage 'deploy' after build & build-log subset finish
+      if (deployStage) {
+        if (deployStage.started_on && !displayedStages.has('deploy')) {
+          sendLog(`[${new Date(deployStage.started_on).toLocaleTimeString('en-IN', { hour12: false })}] Stage 'deploy' started...`, 'info', 'deploy');
+          displayedStages.add('deploy');
+        }
+        if (deployStage.ended_on && !displayedStages.has('deploy-done')) {
+          sendLog(`[${new Date(deployStage.ended_on).toLocaleTimeString('en-IN', { hour12: false })}] Stage 'deploy' completed in ${fmtStageDur(deployStage)}`, deployStage.status === 'failure' ? 'error' : 'success', 'deploy');
+          displayedStages.add('deploy-done');
         }
       }
 
@@ -720,8 +796,8 @@ export function startCloudflareLivePoller(accountId, projectName, apiToken, repo
         deploymentId: dep.id,
         projectName,
         accountId,
-        shortCommit: dep.deployment_trigger?.metadata?.commit_hash?.slice(0, 7) || '',
-        commitMessage: dep.deployment_trigger?.metadata?.commit_message || '',
+        shortCommit,
+        commitMessage: commitMsg,
         stageName: currentStageName,
         stageStatus: currentStatus,
         elapsed: elapsedFormatted,
@@ -732,9 +808,9 @@ export function startCloudflareLivePoller(accountId, projectName, apiToken, repo
       if (currentStageName === 'deploy' && currentStatus === 'success') {
         stopCloudflareLivePoller();
         sandboxState.buildHistory.lastCloudflareDeployment = {
-          id: dep.id, projectName, status: 'SUCCESS', elapsed: elapsedFormatted, url: dep.url, logs: []
+          id: dep.id, projectName, status: 'SUCCESS', elapsed: elapsedFormatted, url: dep.url, logs: allFetchedLogLines.slice(-120)
         };
-        sendLog(`SUCCESS: Cloudflare Deployment (${dep.id.slice(0, 8)}) live in ${elapsedFormatted}!`, 'success', 'deploy');
+        sendLog(`SUCCESS: Cloudflare Deployment (${dep.id.slice(0, 8)}) live in ${elapsedFormatted}! -> ${dep.url || `https://${projectName}.pages.dev`}`, 'success', 'deploy');
         if (repoDir) {
           await promoteSourceToRollingBaseline(repoDir);
           upsertRepoProfile(repoDir, { lastDeployedIso: new Date().toISOString() });
@@ -742,14 +818,10 @@ export function startCloudflareLivePoller(accountId, projectName, apiToken, repo
         sendStatus('cf-complete', { deploymentId: dep.id, url: dep.url, elapsed: elapsedFormatted });
       } else if (currentStatus === 'failure' || currentStatus === 'canceled') {
         stopCloudflareLivePoller();
-        sendLog(`ERROR: Cloudflare Build ${currentStatus.toUpperCase()} at stage '${currentStageName}' (${elapsedFormatted}). Fetching failure log...`, 'error', 'deploy');
+        sendLog(`ERROR: Cloudflare Build ${currentStatus.toUpperCase()} at stage '${currentStageName}' (${elapsedFormatted}). Saving full log...`, 'error', 'deploy');
 
-        const logUrlPath = `/client/v4/accounts/${encodeURIComponent(accountId)}/pages/projects/${encodeURIComponent(projectName)}/deployments/${encodeURIComponent(dep.id)}/history/logs`;
         try {
-          const logResp = await cfApiRequest('GET', logUrlPath, apiToken);
-          const logEntries = logResp.data?.result?.data || [];
-          const formattedLines = logEntries.map((item) => `${item.ts || ''}  ${stripAnsiCodes(item.line || '')}`);
-
+          const formattedLines = await streamBuildSubsetLogs(dep.id, true);
           const { cfLogsDir } = getSandboxPaths(repoDir || sandboxState.currentSourceDir);
           fs.mkdirSync(cfLogsDir, { recursive: true });
           const logFile = path.join(cfLogsDir, `cf-error-${projectName}-${Date.now()}.log`);
@@ -759,7 +831,6 @@ export function startCloudflareLivePoller(accountId, projectName, apiToken, repo
             id: dep.id, projectName, status: 'FAILED', failedStage: currentStageName,
             elapsed: elapsedFormatted, savedLogFile: logFile, logs: formattedLines.slice(-120)
           };
-          formattedLines.slice(-35).forEach((ln) => sendLog(ln, 'stderr', 'deploy'));
         } catch (logErr) {
           sendLog(`Unable to retrieve Cloudflare log history: ${logErr.message}`, 'stderr', 'deploy');
         }
