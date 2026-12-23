@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dry Run Studio v2.0.0 &mdash; Check it on localhost before it goes to cloud</title>
+  <meta name="description" content="Preview any website safely on Windows without cluttering your real files, check for mistakes before publishing, share privately with an 8-digit rotating code, and publish cleanly to GitHub and Cloudflare Pages." />
+  <meta name="theme-color" content="#FFFFFF" />
+  <link rel="canonical" href="https://dryrun.srpdesk.com/" />
+  <link rel="icon" type="image/png" href="assets/dryrun-logo.png" />
+
+  <meta property="og:title" content="Dry Run Studio v2.0.0 &mdash; Check it on localhost before it goes to cloud" />
+  <meta property="og:description" content="A clean, zero-dependency Windows app to preview any website safely, catch errors early, share via 4 encrypted modes, and publish to GitHub or Cloudflare Pages." />
+  <meta property="og:url" content="https://dryrun.srpdesk.com/" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Dry Run Studio v2.0.0" />
+  <meta name="twitter:description" content="Safe local previews, built-in quality checks, 4-mode private sharing with rotating 8-digit codes, and clean GitHub + Cloudflare publishing for Windows." />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Dry Run Studio",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Windows 10, Windows 11",
+    "softwareVersion": "2.0.0",
+    "description": "A zero-dependency Windows app for running safe read-only website previews, automated quality checks, 4-mode private localhost sharing with Heavy TOTP security codes, and GitHub + Cloudflare Pages publishing.",
+    "url": "https://dryrun.srpdesk.com/",
+    "license": "https://github.com/srp189/dryrun-studio/blob/main/LICENSE",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "publisher": { "@type": "Organization", "name": "Dry Run Studio", "url": "https://dryrun.srpdesk.com/" }
+  }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@600;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@800&family=Plus+Jakarta+Sans:wght@700;800&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #FFFFFF;
+      --tint: #F4F5F2;
+      --ink: #16201A;
+      --muted: #525E56;
+      --line: #D8DDD8;
+      --brand: #0B7A45;
+      --brand-hover: #085C33;
+      --brand-soft: #E8F3ED;
+      --accent-soft: #FFF1EA;
+      --accent-ink: #C2410C;
+      --forest: #0A3622;
+      --forest-card: #0F462D;
+      --forest-border: rgba(228, 241, 234, 0.18);
+      --forest-ink: #E6F2EC;
+      --forest-dim: #A3C6B4;
+      --term-bg: #131719;
+      --term-ink: #D8DEDA;
+      --term-dim: #8A9690;
+      --term-ok: #5FD58C;
+      --term-path: #E6C06B;
+      --term-sec: #74C0FC;
+
+      --font-hero: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --font-heading: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --font-ui: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --font-body: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --font-meta: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --mono: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+
+      --fs-title: clamp(2.05rem, 3.5vw, 2.8rem);
+      --fs-h2: clamp(1.5rem, 2.4vw, 1.95rem);
+      --fs-h3: 1.08rem;
+      --fs-body: 1.02rem;
+      --fs-ui: 0.92rem;
+      --fs-note: 0.8125rem;
+
+      --gutter: 24px;
+      --section-y: clamp(42px, 5vw, 68px);
+      --split-gap: clamp(24px, 4vw, 48px);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    * { margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: var(--fs-body);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    a { color: var(--brand); text-underline-offset: 3px; }
+    a:hover { color: var(--brand-hover); }
+    :focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.84em;
+      background: var(--tint);
+      border: 1px solid rgba(22, 32, 26, 0.08);
+      padding: 2px 6px;
+      border-radius: 5px;
+      overflow-wrap: anywhere;
+    }
+
+    .wrap { max-width: 1140px; margin: 0 auto; padding: 0 var(--gutter); }
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: var(--split-gap); align-items: start; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    section[id] { scroll-margin-top: 68px; }
+
+    .skip {
+      position: absolute; left: 16px; top: -64px; z-index: 50;
+      padding: 10px 16px; border-radius: 8px;
+      background: var(--ink); color: #fff;
+      font-family: var(--font-ui); font-weight: 700; text-decoration: none;
+    }
+    .skip:focus { top: 16px; color: #fff; }
+
+    h1 { font-family: var(--font-hero); font-weight: 800; }
+    h2, h3, th, .brand, .diagram-header { font-family: var(--font-heading); }
+    .btn, .preview-tab { font-family: var(--font-ui); }
+    .eyebrow { font-family: var(--font-meta); }
+    h1, h2, h3 { text-wrap: balance; }
+    p { font-family: var(--font-body); text-wrap: pretty; font-size: var(--fs-body); line-height: 1.65; }
+    h2 { font-size: var(--fs-h2); font-weight: 800; line-height: 1.16; letter-spacing: -0.025em; }
+    h3 { font-size: var(--fs-h3); font-weight: 700; line-height: 1.35; letter-spacing: -0.015em; }
+
+    /* Header */
+    .site-header {
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      position: sticky; top: 0; z-index: 20;
+    }
+    .site-header .wrap {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px 24px; padding-top: 13px; padding-bottom: 13px;
+    }
+    .brand {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-weight: 800; font-size: 1.08rem; letter-spacing: -0.02em;
+      color: var(--ink); text-decoration: none;
+    }
+    .brand:hover { color: var(--ink); }
+    .brand-badge {
+      width: 28px; height: 28px; border-radius: 50%; overflow: hidden;
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .brand-badge img { width: 28px; height: 28px; display: block; object-fit: contain; }
+    .site-header nav {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px;
+      font-family: var(--font-ui); font-weight: 600; font-size: var(--fs-ui);
+    }
+    .site-header nav a { color: var(--ink); text-decoration: none; padding: 4px 0; }
+    .site-header nav a:hover { color: var(--brand); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+      min-height: 46px; padding: 10px 20px; border-radius: 9px;
+      border: 2px solid var(--ink); background: transparent; color: var(--ink);
+      font-weight: 700; font-size: var(--fs-ui); line-height: 1.2; text-decoration: none;
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .btn:hover { background: var(--tint); color: var(--ink); }
+    .btn:active { transform: translateY(1px); }
+    .btn svg { width: 17px; height: 17px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .btn-main { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .btn-main:hover { background: var(--brand-hover); border-color: var(--brand-hover); color: #fff; }
+
+    /* Hero */
+    .hero { padding: clamp(32px, 4.5vw, 54px) 0 var(--section-y); }
+    .hero .split { grid-template-columns: 1.02fr 1.08fr; align-items: center; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-size: 0.74rem; font-weight: 600; color: var(--brand);
+      background: var(--brand-soft); padding: 4px 11px; border-radius: 999px; margin-bottom: 14px;
+    }
+    .eyebrow-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); }
+    .hero h1 { font-size: var(--fs-title); line-height: 1.1; letter-spacing: -0.03em; color: var(--ink); }
+    .hero-lead { margin-top: 16px; max-width: 52ch; color: var(--muted); font-size: 1.06rem; }
+    .cta-row { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 12px; }
+    .quick-facts {
+      margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 16px;
+      font-family: var(--font-meta); font-size: var(--fs-note); color: var(--muted);
+    }
+    .quick-facts span { display: inline-flex; align-items: center; gap: 5px; }
+    .quick-facts b { color: var(--ink); font-weight: 600; }
+
+    /* Interactive Showcase Window in Hero */
+    .showcase-wrap figcaption {
+      margin-top: 10px; font-family: var(--font-meta); font-size: var(--fs-note);
+      color: var(--muted); text-align: right;
+    }
+    .showcase-card {
+      background: var(--term-bg); color: var(--term-ink); border-radius: 14px; overflow: hidden;
+      box-shadow: 0 18px 40px -12px rgba(14, 24, 18, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .showcase-bar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      padding: 10px 14px; background: rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid rgba(216, 222, 218, 0.12);
+    }
+    .showcase-title {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: var(--mono); font-size: 0.74rem; color: var(--term-dim);
+    }
+    .term-dots { display: inline-flex; gap: 5px; }
+    .term-dots i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: rgba(216, 222, 218, 0.25); }
+    .preview-tabs {
+      display: inline-flex; gap: 4px; background: rgba(0, 0, 0, 0.35);
+      padding: 3px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .preview-tab {
+      border: none; background: transparent; color: var(--term-dim); cursor: pointer;
+      padding: 5px 11px; border-radius: 999px; font-size: 0.73rem; font-weight: 700;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .preview-tab:hover { color: #fff; }
+    .preview-tab.active { background: var(--brand); color: #fff; }
+
+    .showcase-pane { display: none; padding: 16px 18px; min-height: 295px; }
+    .showcase-pane.active { display: block; }
+
+    /* Visual App Mockup inside Showcase */
+    .mock-nav {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px;
+      padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .mock-pill {
+      padding: 4px 10px; border-radius: 999px; font-family: var(--font-ui); font-size: 0.72rem;
+      font-weight: 700; background: rgba(255, 255, 255, 0.06); color: var(--term-dim);
+    }
+    .mock-pill.on { background: #E8590C; color: #fff; }
+    .mock-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .mock-box {
+      background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 10px; padding: 11px 12px;
+    }
+    .mock-box strong { display: block; font-family: var(--font-heading); font-size: 0.8rem; color: #fff; margin-bottom: 3px; }
+    .mock-box span { display: block; font-size: 0.74rem; color: var(--term-dim); line-height: 1.45; }
+    .mock-badge {
+      display: inline-block; margin-top: 7px; padding: 2px 7px; border-radius: 999px;
+      font-family: var(--mono); font-size: 0.67rem; font-weight: 600;
+      background: rgba(95, 213, 140, 0.14); color: var(--term-ok);
+    }
+    .mock-code-bar {
+      margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+      background: rgba(95, 213, 140, 0.08); border: 1px solid rgba(95, 213, 140, 0.28);
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+      font-family: var(--mono); font-size: 0.75rem;
+    }
+    .mock-code-bar b { color: #FFD43B; letter-spacing: 0.08em; }
+    .mock-code-bar small { color: var(--term-ok); font-size: 0.7rem; }
+
+    /* Terminal Log inside Showcase */
+    .term-body { font-family: var(--mono); font-size: 0.74rem; line-height: 1.7; }
+    .ln { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .ln .dim { color: var(--term-dim); }
+    .ln .path { color: var(--term-path); }
+    .ln .sec { color: var(--term-sec); }
+    .ln.cmd { color: #fff; font-weight: 500; }
+    .ln.ok { color: var(--term-ok); font-weight: 500; }
+    .ln.rule { height: 0; margin: 7px 0; border-top: 1px dashed rgba(216, 222, 218, 0.22); }
+
+    /* Section: 4 Simple Steps */
+    .steps-sec { padding: var(--section-y) 0; background: var(--tint); border-top: 1px solid var(--line); }
+    .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: clamp(20px, 3vw, 30px); }
+    .sec-head p { color: var(--muted); font-family: var(--font-ui); font-size: 1.02rem; font-weight: 600; max-width: 58ch; }
+    .steps-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .step-card {
+      background: var(--paper); border: 1px solid var(--line); border-radius: 12px;
+      padding: 20px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .step-num {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 30px; height: 30px; border-radius: 8px;
+      background: var(--brand-soft); color: var(--brand);
+      font-family: var(--font-heading); font-weight: 800; font-size: 0.85rem;
+    }
+    .step-card p { color: var(--muted); font-size: 0.94rem; line-height: 1.55; }
+
+    /* Section: 4 Ways to Share */
+    .share-sec { padding: var(--section-y) 0; border-top: 1px solid var(--line); }
+    .share-modes-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 18px; }
+    .mode-card {
+      border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px;
+      background: var(--paper); display: flex; flex-direction: column; gap: 7px;
+    }
+    .mode-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .mode-tag {
+      font-family: var(--font-meta); font-size: 0.72rem; font-weight: 600;
+      padding: 3px 9px; border-radius: 999px; background: var(--brand-soft); color: var(--brand);
+    }
+    .mode-tag.alt { background: var(--tint); color: var(--muted); }
+    .mode-card p { color: var(--muted); font-size: 0.95rem; }
+    .mode-tech {
+      margin-top: 4px; font-family: var(--mono); font-size: 0.74rem; color: var(--muted);
+    }
+    .totp-callout {
+      margin-top: 18px; padding: 18px 20px; border-radius: 12px;
+      background: var(--brand-soft); border: 1px solid rgba(11, 122, 69, 0.28);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px;
+    }
+    .totp-callout strong { font-family: var(--font-heading); font-size: 1rem; color: var(--ink); display: block; margin-bottom: 3px; }
+    .totp-callout p { color: var(--muted); font-size: 0.94rem; max-width: 72ch; }
+    .totp-badge {
+      font-family: var(--mono); font-size: 0.78rem; font-weight: 600;
+      padding: 8px 14px; border-radius: 9px; background: var(--paper);
+      border: 1px solid rgba(11, 122, 69, 0.3); color: var(--brand); white-space: nowrap;
+    }
+
+    /* Section: Why It Helps (Comparison Table) */
+    .why { padding: var(--section-y) 0; background: var(--tint); border-top: 1px solid var(--line); }
+    .why-top { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: var(--split-gap); align-items: start; }
+    .section-subhead { margin-top: 8px; font-family: var(--font-ui); font-size: 1.05rem; font-weight: 600; line-height: 1.45; color: var(--muted); }
+    .why-text p { max-width: 62ch; color: var(--ink); }
+    .why-text p + p { margin-top: 0.85em; }
+
+    .table-scroll { margin-top: clamp(26px, 3.5vw, 38px); background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 18px 22px; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th { padding: 0 20px 10px 0; font-size: 0.98rem; font-weight: 700; border-bottom: 2px solid var(--ink); }
+    th:last-child { padding-right: 0; color: var(--brand); }
+    td { padding: 13px 20px 13px 0; vertical-align: top; border-bottom: 1px solid var(--line); line-height: 1.55; font-size: 0.95rem; }
+    tr:last-child td { border-bottom: none; }
+    td:last-child { padding-right: 0; font-weight: 500; }
+    td:first-child { width: 22%; font-family: var(--font-heading); font-weight: 700; }
+    td:nth-child(2) { color: var(--muted); }
+
+    /* Section: Features & Under the Hood (Technical Part) */
+    .tech-sec { padding: var(--section-y) 0; border-top: 1px solid var(--line); }
+    .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .feature { background: var(--paper); border: 1px solid var(--line); border-radius: 11px; padding: 20px 22px; display: flex; flex-direction: column; gap: 8px; }
+    .feature-num { font-family: var(--font-meta); font-size: 0.72rem; font-weight: 600; color: var(--brand); letter-spacing: 0.04em; text-transform: uppercase; }
+    .feature p { line-height: 1.58; color: var(--muted); font-size: 0.95rem; }
+    .feature .tech-note {
+      margin-top: auto; padding-top: 8px; border-top: 1px dashed var(--line);
+      font-family: var(--mono); font-size: 0.72rem; color: var(--muted);
+    }
+
+    .tech-panel {
+      margin-top: clamp(28px, 4vw, 42px); border: 1px solid var(--line); border-radius: 13px;
+      background: var(--tint); padding: 22px 24px;
+    }
+    .diagram-header {
+      display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap;
+      gap: 10px; margin-bottom: 12px; font-size: 1.05rem; font-weight: 700;
+    }
+    .diagram-tag { font-family: var(--font-meta); font-size: 0.74rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--brand); }
+    .diagram-pre {
+      margin: 0; padding: 14px 16px; border-radius: 10px; background: var(--paper); border: 1px solid var(--line);
+      font-family: var(--mono); font-size: 0.79rem; line-height: 1.65; overflow-x: auto; white-space: pre; color: var(--ink);
+    }
+    .diagram-pre code { background: transparent; border: none; padding: 0; font-size: inherit; color: inherit; }
+    .diagram-pre .hl-head { font-weight: 700; }
+    .diagram-pre .hl-sep { color: var(--muted); }
+    .diagram-pre .hl-src { font-weight: 600; }
+    .diagram-pre .hl-ok { color: var(--brand); font-weight: 600; }
+
+    .tech-details-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 16px; }
+    details.tech-acc {
+      background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 12px 15px;
+    }
+    details.tech-acc summary {
+      cursor: pointer; font-family: var(--font-heading); font-weight: 700; font-size: 0.92rem;
+      color: var(--ink); list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    details.tech-acc summary::-webkit-details-marker { display: none; }
+    details.tech-acc summary::after { content: "+"; font-family: var(--mono); color: var(--brand); font-weight: 700; }
+    details.tech-acc[open] summary::after { content: "-"; }
+    details.tech-acc p { margin-top: 8px; font-size: 0.9rem; color: var(--muted); line-height: 1.58; }
+
+    /* Download Section */
+    .get { padding: var(--section-y) 0; background: var(--forest); color: var(--forest-ink); }
+    .get-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: clamp(20px, 3vw, 28px); }
+    .get h2, .get h3 { color: #fff; }
+    .get-intro { color: var(--forest-dim); font-family: var(--font-ui); font-size: 1.02rem; font-weight: 600; }
+    .onboard-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 22px;
+    }
+    .onboard-step {
+      padding: 14px 16px; border-radius: 11px; background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--forest-border); font-size: 0.88rem; color: var(--forest-ink);
+    }
+    .onboard-step strong { display: block; color: var(--term-ok); font-family: var(--font-heading); font-size: 0.85rem; margin-bottom: 3px; }
+    .dl-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; align-items: stretch; }
+    .dl-card {
+      background: var(--forest-card); border: 1px solid var(--forest-border); border-radius: 14px;
+      padding: 24px 26px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px;
+    }
+    .dl-card-top { display: flex; flex-direction: column; gap: 10px; }
+    .dl-badge-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .dl-tag {
+      font-family: var(--font-meta); font-size: 0.74rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.05em; padding: 3px 9px; border-radius: 99px;
+      background: rgba(95, 213, 140, 0.16); color: var(--term-ok);
+    }
+    .dl-tag-secondary { background: rgba(228, 241, 234, 0.1); color: var(--forest-dim); }
+    .dl-card p { line-height: 1.6; color: var(--forest-ink); opacity: 0.92; font-size: 0.95rem; }
+    .get code { background: rgba(0, 0, 0, 0.28); border-color: rgba(228, 241, 234, 0.14); color: #fff; }
+    .get :focus-visible { outline-color: #fff; }
+
+    .dl-card-bottom { display: flex; flex-direction: column; gap: 13px; }
+    .file-line {
+      min-height: 44px; padding: 8px 14px; border-radius: 9px;
+      background: rgba(0, 0, 0, 0.32); border: 1px solid rgba(228, 241, 234, 0.12);
+      font-family: var(--mono); font-size: var(--fs-note); line-height: 1.4;
+      color: var(--forest-ink); display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; overflow-wrap: anywhere;
+    }
+    .file-line > :first-child { flex: 1 1 auto; min-width: 0; }
+    .file-meta {
+      font-family: var(--font-meta); font-weight: 600; color: var(--forest-dim);
+      font-size: 0.74rem; white-space: nowrap; padding: 3px 8px;
+      border-radius: 5px; background: rgba(255, 255, 255, 0.06);
+    }
+    .copy-btn {
+      flex-shrink: 0; min-width: 64px; padding: 5px 12px; border-radius: 6px;
+      border: 1px solid rgba(228, 241, 234, 0.4); background: rgba(255, 255, 255, 0.06);
+      color: #fff; font-family: var(--font-ui); font-size: var(--fs-note); font-weight: 700; cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(228, 241, 234, 0.18); }
+
+    .actions { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .actions-two { grid-template-columns: 1fr 1fr; }
+    .get .btn { width: 100%; border-color: rgba(228, 241, 234, 0.45); color: var(--forest-ink); }
+    .get .btn:hover { background: rgba(228, 241, 234, 0.1); color: #fff; border-color: #fff; }
+    .get .btn-main { background: #fff; border-color: #fff; color: var(--forest); }
+    .get .btn-main:hover { background: var(--forest-ink); border-color: var(--forest-ink); color: var(--forest); }
+
+    /* Footer */
+    .site-footer {
+      padding: 20px 0 24px; font-family: var(--font-meta); font-size: var(--fs-note);
+      line-height: 1.55; color: var(--muted); border-top: 1px solid var(--line);
+    }
+    .site-footer strong { font-weight: 600; color: var(--ink); }
+    .site-footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 32px; }
+    .footer-meta { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .gh-symbol-link { display: inline-flex; align-items: center; color: var(--ink); text-decoration: none; opacity: 0.78; transition: opacity 0.15s ease; }
+    .gh-symbol-link:hover { opacity: 1; color: var(--brand); }
+
+    @media (max-width: 960px) {
+      .split, .hero .split, .why-top, .dl-grid, .share-modes-grid, .tech-details-grid, .onboard-strip { grid-template-columns: 1fr; }
+      .steps-grid { grid-template-columns: repeat(2, 1fr); }
+      .feature-grid { grid-template-columns: repeat(2, 1fr); }
+      .showcase-wrap figcaption { text-align: left; }
+    }
+    @media (max-width: 640px) {
+      :root { --gutter: 18px; --fs-body: 0.96875rem; }
+      .site-header .wrap { flex-direction: column; align-items: flex-start; padding-top: 10px; padding-bottom: 10px; }
+      .site-header nav { gap: 2px 14px; }
+      .steps-grid, .feature-grid, .mock-grid { grid-template-columns: 1fr; }
+      .cta-row, .actions-two { grid-template-columns: 1fr; flex-direction: column; }
+      .cta-row .btn { width: 100%; }
+      .dl-card { padding: 20px; }
+      .term-body, .diagram-pre { font-size: 0.7rem; }
+      .site-footer .wrap { flex-direction: column; align-items: flex-start; }
+      thead { position: absolute; left: -9999px; }
+      table, tbody, tr, td { display: block; width: 100%; }
+      tbody tr:first-child { border-top: 2px solid var(--ink); }
+      tr { padding: 14px 0; border-bottom: 1px solid var(--line); }
+      td { padding: 0; border: none; }
+      td:first-child { width: 100%; margin-bottom: 4px; font-size: 1rem; }
+      td:nth-child(2), td:nth-child(3) { margin-top: 7px; }
+      td:nth-child(2)::before, td:nth-child(3)::before { display: block; font-family: var(--font-meta); font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+      td:nth-child(2)::before { content: "Without Dry Run Studio"; }
+      td:nth-child(3)::before { content: "With Dry Run Studio v2"; color: var(--brand); }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a href="/" class="brand">
+        <span class="brand-badge" aria-hidden="true"><img src="assets/dryrun-logo.png" alt="Dry Run Studio" width="28" height="28" /></span>
+        Dry Run Studio
+      </a>
+      <nav aria-label="Main">
+        <a href="#workflow">How it works</a>
+        <a href="#sharing">Private sharing</a>
+        <a href="#why">Why it helps</a>
+        <a href="#tech">Under the hood</a>
+        <a href="#download">Download</a>
+        <a href="https://github.com/srp189/dryrun-studio" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap split">
+        <div>
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            v2.0.0 for Windows 10 &amp; 11 &bull; Free &amp; Open Source
+          </div>
+          <h1>Test, preview, and privately share your site&mdash;before it goes live.</h1>
+          <p class="hero-lead">
+            <strong>Check it on localhost before it goes to cloud.</strong> Drop any website folder into Dry Run Studio to preview it across phones and browsers without cluttering your real files, share a private code-protected link in seconds, and publish cleanly to GitHub or Cloudflare Pages.
+          </p>
+          <div class="cta-row">
+            <a href="https://github.com/srp189/dryrun-studio/releases/latest/download/DryRun-Studio-v2.0.0-Portable.bat" class="btn btn-main">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Download Portable v2.0.0
+            </a>
+            <a href="#workflow" class="btn">
+              See how it works
+            </a>
+          </div>
+          <div class="quick-facts">
+            <span>&check; <b>Zero</b> npm dependencies</span>
+            <span>&check; <b>100% read-only</b> source folder</span>
+            <span>&check; Pins natively to <b>Windows Taskbar</b></span>
+          </div>
+        </div>
+
+        <figure class="showcase-wrap">
+          <div class="showcase-card">
+            <div class="showcase-bar">
+              <span class="showcase-title"><span class="term-dots" aria-hidden="true"><i></i><i></i><i></i></span>Dry Run Studio v2.0.0</span>
+              <div class="preview-tabs" role="tablist" aria-label="Interactive feature preview">
+                <button type="button" class="preview-tab active" role="tab" aria-selected="true" data-pane="pane-app">App View</button>
+                <button type="button" class="preview-tab" role="tab" aria-selected="false" data-pane="pane-share">Share Link</button>
+                <button type="button" class="preview-tab" role="tab" aria-selected="false" data-pane="pane-tech">Tech Log</button>
+              </div>
+            </div>
+
+            <div class="showcase-pane active" id="pane-app" role="tabpanel">
+              <div class="mock-nav" aria-hidden="true">
+                <span class="mock-pill on">Preview</span>
+                <span class="mock-pill">Quality Check</span>
+                <span class="mock-pill">Share Link</span>
+                <span class="mock-pill">Publish</span>
+              </div>
+              <div class="mock-grid">
+                <div class="mock-box">
+                  <strong>1. Safe Isolated Preview</strong>
+                  <span>Your project builds inside a separate Sandbox copy. Original folders stay untouched.</span>
+                  <span class="mock-badge">Desktop + Tablet + Mobile</span>
+                </div>
+                <div class="mock-box">
+                  <strong>2. Automatic Quality Check</strong>
+                  <span>Spots leaked API keys, broken links, missing SEO tags, and file changes before deploy.</span>
+                  <span class="mock-badge">0 Secrets &bull; SEO 98/100</span>
+                </div>
+                <div class="mock-box">
+                  <strong>3. Native Windows Pinning</strong>
+                  <span>3-step Welcome Wizard builds DryRunStudio.exe so you can pin directly to Start &amp; Taskbar.</span>
+                  <span class="mock-badge">No Command Window</span>
+                </div>
+                <div class="mock-box">
+                  <strong>4. Unified Settings Hub</strong>
+                  <span>One place for project overrides, Cloudflare &amp; GitHub accounts, shortcuts, and Vault lock.</span>
+                  <span class="mock-badge">DPAPI + AES-256-GCM</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="showcase-pane" id="pane-share" role="tabpanel">
+              <div class="mock-nav" aria-hidden="true">
+                <span class="mock-pill">Preview</span>
+                <span class="mock-pill">Quality Check</span>
+                <span class="mock-pill on">Share Link</span>
+                <span class="mock-pill">Publish</span>
+              </div>
+              <div class="mock-grid">
+                <div class="mock-box">
+                  <strong>Quick Public Link</strong>
+                  <span>Free temporary HTTPS link via Cloudflare with zero account setup.</span>
+                </div>
+                <div class="mock-box">
+                  <strong>My Custom Domain</strong>
+                  <span>Your own Cloudflare domain with auto-port sync &amp; instant 404 close on Stop.</span>
+                </div>
+                <div class="mock-box">
+                  <strong>Same Wi-Fi Only</strong>
+                  <span>Scan QR from nearby phones or laptops with zero internet dependency.</span>
+                </div>
+                <div class="mock-box">
+                  <strong>Own Pipe / Custom Port</strong>
+                  <span>Protected local port for your VPS, Tailscale, Nginx, or reverse proxy.</span>
+                </div>
+              </div>
+              <div class="mock-code-bar">
+                <span>Security Code: <b>4829 1074</b></span>
+                <small>Rotates every 60s &bull; Single-use &bull; 3-try lockout</small>
+              </div>
+            </div>
+
+            <div class="showcase-pane" id="pane-tech" role="tabpanel">
+              <div class="term-body">
+                <div class="ln cmd">DryRunStudio.exe &rarr; 127.0.0.1:49152 (Auth Ticket + Nonce CSP)</div>
+                <div class="ln rule"></div>
+                <div class="ln"><span class="dim">[10:14:02] </span>VAULT  : <span class="sec">Envelope v2 (AES-256-GCM + stdin DPAPI + Argon2id)</span></div>
+                <div class="ln"><span class="dim">[10:14:02] </span>DETECT : <span class="path">Astro 5 &bull; Polyglot Build (pnpm --frozen-lockfile)</span></div>
+                <div class="ln"><span class="dim">[10:14:03] </span>GUARD  : 0 exposed secrets &bull; 0 symlink escapes &bull; scrubbed env</div>
+                <div class="ln"><span class="dim">[10:14:06] </span>AUDIT  : 22 routes verified &bull; SEO 98/100 &bull; Headers A+</div>
+                <div class="ln ok">[10:14:06] PREVIEW: Live on http://127.0.0.1:8788 (Split Sync Ready)</div>
+                <div class="ln rule"></div>
+                <div class="ln ok"><span class="sec">[SHARE]</span> Strict Heavy TOTP (8-digit HMAC-SHA256) + PQ TLS 1.3 armed.</div>
+                <div class="ln"><span class="dim">[EXIT] </span>Graceful shutdown clears CF ingress to 404 &amp; zeros RAM keys.</div>
+              </div>
+            </div>
+          </div>
+          <figcaption>Click the tabs above to switch between the simple interface and what runs under the hood.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="workflow" class="steps-sec">
+      <div class="wrap">
+        <div class="sec-head">
+          <h2>How it works in 4 simple steps</h2>
+          <p>Everything is organized around the exact order you work&mdash;no cluttered toolbars or hidden menus.</p>
+        </div>
+        <div class="steps-grid">
+          <div class="step-card">
+            <span class="step-num">1</span>
+            <h3>Preview Safely</h3>
+            <p>Click any project card or drop a folder. Dry Run Studio builds inside a clean scratch Sandbox and opens your site across Desktop, Tablet, Mobile, or any installed browser.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-num">2</span>
+            <h3>Quality Check</h3>
+            <p>See plain-English pass/warning cards for leaked API keys, broken links, Google/social share previews, accessibility issues, site size, and exact changed files.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-num">3</span>
+            <h3>Share Link</h3>
+            <p>Let a client or teammate inspect your local preview in 1 click using 4 clear modes&mdash;protected by default with an 8-digit rotating security code and scannable QR.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-num">4</span>
+            <h3>Publish</h3>
+            <p>Pull updates, push to GitHub, deploy to GitHub Pages, or track live Cloudflare Pages builds. Built-in conflict recovery saves a safety <code>.zip</code> backup first.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sharing" class="share-sec">
+      <div class="wrap">
+        <div class="sec-head">
+          <h2>4 clear ways to share your preview</h2>
+          <p>Whether you are testing on your own phone over Wi-Fi or presenting to a client across the world, pick the mode that fits.</p>
+        </div>
+
+        <div class="share-modes-grid">
+          <div class="mode-card">
+            <div class="mode-head">
+              <h3>1. Quick Public Link</h3>
+              <span class="mode-tag">Zero Account Needed</span>
+            </div>
+            <p>Generates an instant temporary HTTPS internet link and QR code via Cloudflare Quick Tunnel&mdash;ideal for fast feedback without signing into anything.</p>
+            <span class="mode-tech">Cloudflare Free Tunnel (trycloudflare.com) &bull; Optional email allowlist</span>
+          </div>
+
+          <div class="mode-card">
+            <div class="mode-head">
+              <h3>2. My Custom Domain</h3>
+              <span class="mode-tag">Branded &amp; Reliable</span>
+            </div>
+            <p>Shares on your own domain (like <code>preview.yourdomain.com</code>) saved once in Settings. Automatically opens a random local port on start and closes the route to <code>404</code> the moment you click Stop or Quit.</p>
+            <span class="mode-tech">Cloudflare Named Tunnel &bull; Auto-Sync Loopback API</span>
+          </div>
+
+          <div class="mode-card">
+            <div class="mode-head">
+              <h3>3. Same Wi-Fi Only</h3>
+              <span class="mode-tag alt">100% Offline Local</span>
+            </div>
+            <p>Opens your local preview on phones, tablets, or laptops connected to the same Wi-Fi or office network&mdash;zero internet required, zero rate limits.</p>
+            <span class="mode-tech">Local LAN IPv4 Binding &bull; Full Host-PC Code Gate</span>
+          </div>
+
+          <div class="mode-card">
+            <div class="mode-head">
+              <h3>4. Own Pipe / Custom Port</h3>
+              <span class="mode-tag alt">Bring Your Own Tunnel</span>
+            </div>
+            <p>Runs Dry Run Studio&rsquo;s protected proxy on a fixed local port and generates the QR code for any custom domain you route through your own VPS, Tailscale, Nginx, or Caddy.</p>
+            <span class="mode-tech">127.0.0.1:&lt;port&gt; Hardened Proxy &bull; Future-Proof BYO Mode</span>
+          </div>
+        </div>
+
+        <div class="totp-callout">
+          <div>
+            <strong>Protected by default with a Rotating 8-Digit Security Code</strong>
+            <p>Every share mode is guarded locally on your PC by an 8-digit code that refreshes every 60 seconds, burns immediately after one login, and locks out an IP after 3 wrong guesses&mdash;plus a live active/idle visitor monitor. Fixed 6-digit PINs, confidential watermarks, and Zero-Knowledge E2EE are tucked cleanly under Advanced options.</p>
+          </div>
+          <span class="totp-badge">Heavy TOTP &bull; Local Verification</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="why" class="why">
+      <div class="wrap">
+        <div class="why-top">
+          <div>
+            <h2>Why it feels easier than manual setup</h2>
+            <p class="section-subhead">Built so a first-time user can start in under a minute, while keeping power tools one click away.</p>
+          </div>
+          <div class="why-text">
+            <p>
+              Most local dev tools force you to juggle terminal windows, memorize CLI flags, clutter your synced Google Drive or OneDrive folders with thousands of <code>node_modules</code> files, or deploy unfinished drafts just to show someone a preview.
+            </p>
+            <p>
+              Dry Run Studio keeps your real folder untouched, launches like a native pinned Windows app with no lingering command prompt window, and guides you with plain-English prompts whenever something needs setup.
+            </p>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col"><span class="sr-only">Task</span></th>
+                <th scope="col">Without Dry Run Studio</th>
+                <th scope="col">With Dry Run Studio v2</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Opening &amp; pinning</td>
+                <td>Messy <code>.bat</code> files and black terminal windows Windows refuses to pin</td>
+                <td>3-step Welcome Wizard builds <code>DryRunStudio.exe</code> for native Start &amp; Taskbar pinning</td>
+              </tr>
+              <tr>
+                <td>Testing any stack</td>
+                <td>Different CLIs and leftover <code>dist/</code> clutter inside your real repo</td>
+                <td>Auto-detects HTML, React, Astro, Next.js, Hugo, Python, PHP &amp; Go in a read-only sandbox</td>
+              </tr>
+              <tr>
+                <td>Sharing with clients</td>
+                <td>Push unfinished branches live or expose unprotected tunnel URLs</td>
+                <td>4 clear sharing modes guarded by an 8-digit rotating code, QR code &amp; live visitor monitor</td>
+              </tr>
+              <tr>
+                <td>Cross-browser checks</td>
+                <td>Manually paste localhost URLs across browsers and resize windows</td>
+                <td>1-click Browser Picker (+ Private &amp; Multi-Browser) + synced Desktop/Tablet/Mobile Split View</td>
+              </tr>
+              <tr>
+                <td>GitHub Web UI edits</td>
+                <td><code>git push</code> fails with cryptic conflict errors and risk of lost work</td>
+                <td>Live ahead/behind badge + 3-tier recovery that saves an external <code>.zip</code> backup first</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tech" class="tech-sec">
+      <div class="wrap">
+        <div class="sec-head">
+          <h2>Simple on the surface. Serious engineering underneath.</h2>
+          <p>Zero npm dependencies&mdash;built strictly on Node.js built-in modules and verifiable line by line.</p>
+        </div>
+
+        <div class="feature-grid">
+          <div class="feature">
+            <span class="feature-num">01 / Polyglot Sandbox</span>
+            <h3>Works with almost any web stack</h3>
+            <p>Auto-detects plain static HTML, JS/TS static builds (npm, pnpm, yarn, bun), Hugo, Zola, MkDocs, Jekyll, Flutter Web, and live SSR app servers (Next.js, Express, Python, PHP, Go).</p>
+            <div class="tech-note">Scrubbed env allowlist &bull; Native NTFS junctions &bull; Symlink-safe sync</div>
+          </div>
+          <div class="feature">
+            <span class="feature-num">02 / Multi-Device QA</span>
+            <h3>Spot layout &amp; browser bugs early</h3>
+            <p>Launch in Chrome, Edge, Firefox, Brave, Opera, Vivaldi, Arc, or a custom <code>.exe</code>. Compare Mobile, Tablet, and Desktop side by side with synced scroll, overflow checks, vision filters, and 3G/4G throttling.</p>
+            <div class="tech-note">Windows Registry discovery &bull; Nonce-authenticated postMessage</div>
+          </div>
+          <div class="feature">
+            <span class="feature-num">03 / Quality Gate</span>
+            <h3>Pre-publish checklist in one view</h3>
+            <p>Scans for leaked cloud/AI keys, broken local links, missing SEO/OpenGraph tags, WCAG alt-text issues, HTTP <code>_headers</code> grades (A+&ndash;F), and package CVEs.</p>
+            <div class="tech-note">Streaming SHA-256 baseline diffs &bull; Secret-redacted AI Fix Prompts</div>
+          </div>
+          <div class="feature">
+            <span class="feature-num">04 / Envelope Vault v2</span>
+            <h3>Credentials encrypted at rest</h3>
+            <p>Store Cloudflare and GitHub tokens once in Global Account Defaults or per project. Export password-protected backups anytime without vendor lock-in.</p>
+            <div class="tech-note">AES-256-GCM + stdin Windows DPAPI + Argon2id/scrypt + NTFS ACLs</div>
+          </div>
+          <div class="feature">
+            <span class="feature-num">05 / Share Security</span>
+            <h3>Host-PC verified access control</h3>
+            <p>Every visitor login is verified locally on your machine with single-use rotating codes, masked IP telemetry, brute-force lockouts, optional watermarks, and instant revocation.</p>
+            <div class="tech-note">PBKDF2-SHA512 + 8-digit HMAC-SHA256 &bull; PQ TLS 1.3 &bull; Optional E2EE</div>
+          </div>
+          <div class="feature">
+            <span class="feature-num">06 / Clean Publishing</span>
+            <h3>Safe GitHub &amp; Cloudflare deploys</h3>
+            <p>One-click Pull, Push, Commit History with Undo, GitHub Pages deploys, and live Cloudflare Pages build stage tracking with instant Retry.</p>
+            <div class="tech-note">Env-isolated GIT_CONFIG_COUNT auth &bull; Automatic pre-reset .zip backups</div>
+          </div>
+        </div>
+
+        <div class="tech-panel">
+          <div class="diagram-header">
+            <span>Under the Hood: Isolation &amp; Share Architecture</span>
+            <span class="diagram-tag">10 Zero-Dependency ES Modules</span>
+          </div>
+          <pre class="diagram-pre"><code><span class="hl-head">Your Real Folder (Read-Only)       Isolated Scratch Sandbox                 Host-PC Protected Share</span>
+<span class="hl-sep">============================       ========================                 =======================</span>
+<span class="hl-src">G:\Projects\my-site\</span>               <span class="hl-src">Documents\DryRun_Sandbox\_ephemeral\</span>
+ |-- src\             <span class="hl-ok">-- delta sync -&gt;</span> |-- src\ (symlinks blocked)
+ |-- package.json                      |-- node_modules\ <span class="hl-ok">&lt;- [NTFS Junction]</span>
+ \-- (100% untouched)                  \-- dist\ <span class="hl-ok">&lt;- [Preview :8788] -- Heavy TOTP Proxy -&gt; 4 Share Modes</span>
+                                                                                            <span class="hl-ok">(CF Free / Named / LAN / BYO)</span></code></pre>
+
+          <div class="tech-details-grid">
+            <details class="tech-acc">
+              <summary>Zero-Trust Localhost Control Plane</summary>
+              <p>Binds strictly to <code>127.0.0.1</code> with a single-instance PID lock. Exchanges a single-use 256-bit launch ticket for an <code>HttpOnly; SameSite=Strict</code> session cookie, enforces per-session <code>X-DryRun-CSRF</code> tokens, validates <code>Host</code>/<code>Origin</code>/<code>Sec-Fetch-Site</code> headers against DNS rebinding, and serves <code>ui.html</code> with a per-request cryptographic nonce CSP.</p>
+            </details>
+            <details class="tech-acc">
+              <summary>Strict Heavy TOTP &amp; Optional Zero-Knowledge E2EE</summary>
+              <p>Default protection derives a fresh 256-bit session key (mixed via PBKDF2-SHA512 with your optional local keyword pepper) to verify 8-digit HMAC-SHA256 rotating codes with single-use burn and 3-strike IP lockouts. For static sites, optional Zero-Knowledge E2EE encrypts assets locally with AES-256-GCM while keeping the key strictly in the URL <code>#fragment</code>.</p>
+            </details>
+            <details class="tech-acc">
+              <summary>Envelope Vault v2 &amp; Secret Redaction</summary>
+              <p>All saved tokens and sandbox-only <code>.env</code> overrides are encrypted with random 256-bit AES-256-GCM keys wrapped via stdin-only Windows DPAPI (never passed in CLI arguments), plus optional Argon2id (Node 24.7+/26+) or scrypt 2FA Master PIN and <code>icacls</code> NTFS directory lockdown. Logs, reports, and AI exports redact secrets in real time.</p>
+            </details>
+            <details class="tech-acc">
+              <summary>Graceful Shutdown &amp; Native Pinning Launcher</summary>
+              <p>First-run setup compiles a minimal local <code>DryRunStudio.exe</code> using the built-in Windows .NET compiler with your app icon embedded so Windows unlocks Start Menu and Taskbar pinning natively. Every exit path clears auto-synced Cloudflare tunnel routes back to <code>404</code>, terminates child trees, and zeros keys in memory.</p>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="download" class="get">
+      <div class="wrap">
+        <div class="get-header">
+          <h2>Get Dry Run Studio v2.0.0</h2>
+          <p class="get-intro">Requires Windows 10 or 11 and Node.js LTS (22, 24, or 26).</p>
+        </div>
+
+        <div class="onboard-strip">
+          <div class="onboard-step">
+            <strong>Step 1 &mdash; Download &amp; Double-Click</strong>
+            Run the verified portable file (or <code>Launch-Studio.bat</code> from source). It checks Node.js and opens automatically.
+          </div>
+          <div class="onboard-step">
+            <strong>Step 2 &mdash; 3-Step Welcome Wizard</strong>
+            Pick your safe Sandbox folder and create native Desktop &amp; Start Menu shortcuts (pin directly to your Taskbar).
+          </div>
+          <div class="onboard-step">
+            <strong>Step 3 &mdash; Drop Any Project &amp; Go</strong>
+            Click a project card to preview immediately, run Quality Check, share a private code-locked link, or publish live.
+          </div>
+        </div>
+
+        <div class="dl-grid">
+          <div class="dl-card">
+            <div class="dl-card-top">
+              <div class="dl-badge-row">
+                <h3>Portable Edition (Easiest)</h3>
+                <span class="dl-tag">Recommended</span>
+              </div>
+              <p>
+                Everything&mdash;all 10 ES modules, dashboard UI, and Studio icons&mdash;packed into one self-verifying file. Checks its embedded SHA-256 hash on every launch, caches locally, and locks down folder permissions automatically.
+              </p>
+            </div>
+
+            <div class="dl-card-bottom">
+              <div class="file-line">
+                <span>DryRun-Studio-v2.0.0-Portable.bat</span>
+                <span class="file-meta">SHA-256 verified</span>
+              </div>
+              <div class="actions">
+                <a href="https://github.com/srp189/dryrun-studio/releases/latest/download/DryRun-Studio-v2.0.0-Portable.bat" class="btn btn-main">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  Download Portable v2.0.0
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div class="dl-card">
+            <div class="dl-card-top">
+              <div class="dl-badge-row">
+                <h3>Inspect or Run from Source</h3>
+                <span class="dl-tag dl-tag-secondary">MIT Licensed</span>
+              </div>
+              <p>
+                Readable, unminified ES modules: <code>server.mjs</code>, <code>crypto-vault.mjs</code>, <code>tunnel-engine.mjs</code>, <code>tunnel-metrics.mjs</code>, <code>browser-launcher.mjs</code>, <code>repo-tools.mjs</code>, <code>sandbox-engine.mjs</code>, <code>cloud-deployer.mjs</code>, <code>qr-svg.mjs</code>, and <code>ui.html</code>. Start with <code>Launch-Studio.bat</code> or pack with <code>Pack-Portable-Single.bat</code>.
+              </p>
+            </div>
+
+            <div class="dl-card-bottom">
+              <div class="file-line">
+                <span id="clone-cmd">git clone https://github.com/srp189/dryrun-studio.git</span>
+                <button type="button" class="copy-btn" id="copy-btn" aria-live="polite">Copy</button>
+              </div>
+              <div class="actions actions-two">
+                <a href="https://github.com/srp189/dryrun-studio/archive/refs/heads/main.zip" class="btn">Download Source (.zip)</a>
+                <a href="https://github.com/srp189/dryrun-studio" target="_blank" rel="noopener noreferrer" class="btn">Browse on GitHub</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div><strong>Dry Run Studio v2.0.0</strong> &mdash; Check it on localhost before it goes to cloud.</div>
+      <div class="footer-meta">
+        <span>&copy; 2026 Dry Run Studio &bull; <a href="https://github.com/srp189/dryrun-studio/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a> &bull; <a href="https://github.com/srp189/dryrun-studio/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security</a> &bull; Concept &amp; Designed by</span>
+        <a href="https://github.com/srp189" target="_blank" rel="noopener noreferrer" class="gh-symbol-link" aria-label="GitHub" title="GitHub">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55 0-.27-.01-1.16-.02-2.11-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.18 1.18a11.06 11.06 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var tabs = document.querySelectorAll('.preview-tab');
+      var panes = document.querySelectorAll('.showcase-pane');
+      tabs.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var targetId = btn.getAttribute('data-pane');
+          tabs.forEach(function (t) {
+            var on = t === btn;
+            t.classList.toggle('active', on);
+            t.setAttribute('aria-selected', on ? 'true' : 'false');
+          });
+          panes.forEach(function (p) {
+            p.classList.toggle('active', p.id === targetId);
+          });
+        });
+      });
+    })();
+
+    (function () {
+      var btn = document.getElementById('copy-btn'), src = document.getElementById('clone-cmd');
+      if (!btn || !src) return;
+      function flash(text) { btn.textContent = text; setTimeout(function () { btn.textContent = 'Copy'; }, 1800); }
+      function fallback(t) {
+        var ok = false, a = document.createElement('textarea');
+        a.value = t; a.style.position = 'fixed'; a.style.opacity = '0';
+        document.body.appendChild(a); a.select();
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(a);
+        flash(ok ? 'Copied' : 'Selected');
+      }
+      btn.addEventListener('click', function () {
+        var t = src.textContent.trim();
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(t).then(function () { flash('Copied'); }, function () { fallback(t); });
+        } else { fallback(t); }
+      });
+    })();
+  </script>
+</body>
+</html>

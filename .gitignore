@@ -1,0 +1,10 @@
+dist-portable/
+node_modules/
+*.log
+.DS_Store
+
+# Local-only tools (never commit)
+logo-studio.local.html
+logo-studio.local.mjs
+Open-Logo-Studio.bat
+Launch-Studio.bat.bak

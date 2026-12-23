@@ -1,0 +1,17 @@
+{
+  "name": "dryrun-studio",
+  "version": "2.0.0",
+  "description": "Dry Run Studio — Check it on localhost before it goes to cloud.",
+  "type": "module",
+  "homepage": "https://dryrun.srpdesk.com",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "build": "node -e \"import('node:fs').then(fs => { fs.cpSync('docs', 'dist', { recursive: true }); console.log('Built docs/ to dist/ for preview!'); })\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/srp189/dryrun-studio.git"
+  },
+  "author": "Dry Run Studio",
+  "license": "MIT"
+}
