@@ -270,6 +270,8 @@
     .mini-tag { padding: 1px 6px; border-radius: 5px; font-size: 0.64rem; background: var(--panel-elev); color: var(--ink); }
     .pin-star { font-size: 0.78rem; padding: 1px 5px; border-radius: 6px; border: none; background: transparent; color: var(--muted); }
     .pin-star.pinned { color: var(--yellow); }
+    .proj-remove-btn { font-size: 0.85rem; padding: 1px 6px; border-radius: 6px; border: none; background: transparent; color: var(--muted); line-height: 1; }
+    .proj-remove-btn:hover { color: var(--red); background: rgba(250, 82, 82, 0.14); }
 
     .drop-zone {
       border: 2px dashed var(--border); border-radius: 12px; background: var(--panel-sub);
@@ -2042,10 +2044,13 @@
       const q = ($('repo-search-input').value || '').trim().toLowerCase();
       box.replaceChildren();
       const filtered = state.projects.filter((p) => !q || p.folderName.toLowerCase().includes(q) || p.framework.toLowerCase().includes(q));
-      $('proj-count-label').textContent = `${filtered.length} Available`;
+      $('proj-count-label').textContent = `${filtered.length} Saved`;
 
       if (filtered.length === 0) {
-        box.appendChild(el('div', { text: 'No matching repositories. Drop a project folder or click Browse.', style: 'color:var(--muted);font-size:0.78rem;padding:8px;' }));
+        const emptyMsg = state.projects.length === 0
+          ? 'No projects added yet. Click Browse or drop a project folder to add your first one.'
+          : 'No matching projects found.';
+        box.appendChild(el('div', { text: emptyMsg, style: 'color:var(--muted);font-size:0.78rem;padding:8px;' }));
         return;
       }
 
@@ -2065,6 +2070,26 @@
           renderProjectCards();
         });
 
+        const removeBtn = el('button', {
+          type: 'button',
+          className: 'proj-remove-btn',
+          text: '\u00D7',
+          title: 'Remove from list (source files on disk are not deleted)'
+        });
+        removeBtn.addEventListener('click', async (ev) => {
+          ev.stopPropagation();
+          const r = await api('/api/repo-remove', 'POST', { repoPath: proj.fullPath });
+          if (!r || !r.ok) return toast((r && r.error) || 'Could not remove project from list.', 'error');
+          state.projects = r.projects || [];
+          if ($('source-path-input').value.trim().toLowerCase() === proj.fullPath.toLowerCase()) {
+            $('source-path-input').value = '';
+            $('rebuild-btn').disabled = true;
+          }
+          renderProjectCards();
+          populateDeployRepoDropdown();
+          toast(`Removed "${proj.folderName}" from list (source files untouched).`, 'info');
+        });
+
         const tags = [el('span', { className: 'mini-tag', text: proj.runMode.toUpperCase() })];
         if (proj.packageManager) tags.push(el('span', { className: 'mini-tag', text: proj.packageManager }));
         if (proj.hasRollingBaseline) tags.push(el('span', { className: 'mini-tag', text: '📌 Baseline' }));
@@ -2077,7 +2102,7 @@
         }, [
           el('div', { className: 'proj-card-top' }, [
             el('span', { className: 'proj-title', text: proj.folderName }),
-            el('div', { className: 'row-group' }, [star, el('span', { className: 'proj-fw', text: proj.framework })])
+            el('div', { className: 'row-group' }, [star, el('span', { className: 'proj-fw', text: proj.framework }), removeBtn])
           ]),
           el('div', { className: 'proj-sub' }, tags)
         ]);
@@ -3298,6 +3323,13 @@
         setDrawerCollapsed(true);
         $('toggle-preview-btn').textContent = '📂 Projects';
         loadPreviewRoute('/');
+        api('/api/projects').then((pRes) => {
+          if (pRes && Array.isArray(pRes.projects)) {
+            state.projects = pRes.projects;
+            renderProjectCards();
+            populateDeployRepoDropdown();
+          }
+        }).catch(() => {});
         if (typeof window.__refreshQaVisibility === 'function') window.__refreshQaVisibility();
         updateToolbarVisibility();
         toast(`Preview ready in ${d.durationSec}s!`, 'success');

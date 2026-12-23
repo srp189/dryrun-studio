@@ -32,6 +32,7 @@ import {
   getGlobalDefaults,
   upsertGlobalDefaults,
   upsertRepoProfile,
+  deleteRepoProfile,
   listRepoProfiles,
   getSandboxPaths
 } from './crypto-vault.mjs';
@@ -304,7 +305,7 @@ function discoverAllKnownProjects() {
       const hasPoly = ['hugo.toml', 'zola.toml', 'mkdocs.yml', 'pubspec.yaml', 'index.php', 'manage.py', 'main.py', 'go.mod', 'dryrun.json']
         .some((f) => fs.existsSync(path.join(resolved, f)));
 
-      if (!hasPkg && !hasStatic && !hasPoly) return;
+      // Keep every folder the user explicitly added
       seen.add(lower);
 
       const profile = getRepoProfile(resolved, false);
@@ -337,18 +338,7 @@ function discoverAllKnownProjects() {
     if (savedRepo && savedRepo.repoPath) inspectCandidate(savedRepo.repoPath);
   }
 
-  try {
-    inspectCandidate(WORKSPACE_SCAN_ROOT);
-    const parentRoot = path.resolve(WORKSPACE_SCAN_ROOT, '..');
-    inspectCandidate(parentRoot);
-    for (const scanBase of [WORKSPACE_SCAN_ROOT, parentRoot]) {
-      if (!fs.existsSync(scanBase)) continue;
-      for (const item of fs.readdirSync(scanBase, { withFileTypes: true })) {
-        if (!item.isDirectory() || item.isSymbolicLink() || item.name.startsWith('.') || item.name === 'node_modules') continue;
-        inspectCandidate(path.join(scanBase, item.name));
-      }
-    }
-  } catch {}
+  // Auto-scanning disk folders disabled: only user-added projects appear in history.
 
   projects.sort((a, b) => {
     if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
@@ -710,6 +700,22 @@ const studioServer = http.createServer({ maxHeaderSize: 16384 }, async (req, res
       if (!parsed.repoPath) return sendJson(res, 400, { ok: false, error: 'Missing repoPath' });
       const updated = upsertRepoProfile(parsed.repoPath, { pinned: Boolean(parsed.pinned) });
       return sendJson(res, 200, { ok: true, profile: updated });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/repo-remove') {
+      const parsed = await readJsonBody(req);
+      if (!parsed.repoPath) return sendJson(res, 400, { ok: false, error: 'Missing repoPath' });
+      const targetNorm = path.resolve(String(parsed.repoPath)).toLowerCase();
+      // Removes only from Studio history (never deletes files on disk)
+      const removed = deleteRepoProfile(parsed.repoPath);
+      const curLast = getGlobalSettings().lastActiveRepoPath;
+      if (curLast && path.resolve(curLast).toLowerCase() === targetNorm) {
+        updateGlobalSettings({ lastActiveRepoPath: '' });
+      }
+      if (sandboxState.currentSourceDir && path.resolve(sandboxState.currentSourceDir).toLowerCase() === targetNorm) {
+        sandboxState.currentSourceDir = '';
+      }
+      return sendJson(res, 200, { ok: true, removed, projects: discoverAllKnownProjects() });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/repo-profile') {

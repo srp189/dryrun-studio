@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process';
 import {
   getRepoProfile,
   upsertRepoProfile,
+  listRepoProfiles,
   getSandboxPaths
 } from './crypto-vault.mjs';
 import {
@@ -205,11 +206,19 @@ export async function inspectGitRepositoryAndProfile(repoDir, checkRemoteSync = 
     : (profile?.gitBranch || 'main');
   const primaryRemote = remotes[0] || { name: 'origin', url: '' };
 
-  const updatedProfile = upsertRepoProfile(resolved, {
-    gitRemoteName: profile?.gitRemoteName || primaryRemote.name,
-    gitRemoteUrl: primaryRemote.url || profile?.gitRemoteUrl || '',
-    gitBranch: detectedBranch
-  });
+  const isAlreadySaved = listRepoProfiles().some((r) => path.resolve(r.repoPath).toLowerCase() === resolved.toLowerCase());
+  const updatedProfile = isAlreadySaved
+    ? upsertRepoProfile(resolved, {
+        gitRemoteName: profile?.gitRemoteName || primaryRemote.name,
+        gitRemoteUrl: primaryRemote.url || profile?.gitRemoteUrl || '',
+        gitBranch: detectedBranch
+      })
+    : {
+        ...(profile || {}),
+        gitRemoteName: profile?.gitRemoteName || primaryRemote.name,
+        gitRemoteUrl: primaryRemote.url || profile?.gitRemoteUrl || '',
+        gitBranch: detectedBranch
+      };
 
   // Proactive Ahead / Behind check against GitHub remote
   let ahead = 0;
