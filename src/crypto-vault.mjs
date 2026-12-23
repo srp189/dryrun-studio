@@ -292,6 +292,7 @@ export function createDefaultVaultData() {
       vaultIdleLockMin: 15,
       defaultBuildTimeoutSec: 300
     },
+    globalDefaults: {},
     repositories: {}
   };
 }
@@ -356,6 +357,9 @@ function normalizeVaultPayload(parsed) {
       ...def.globalSettings,
       ...(parsed?.globalSettings || {})
     },
+    globalDefaults: (parsed && typeof parsed.globalDefaults === 'object' && parsed.globalDefaults)
+      ? parsed.globalDefaults
+      : {},
     repositories: (parsed && typeof parsed.repositories === 'object' && parsed.repositories)
       ? parsed.repositories
       : {}
@@ -633,7 +637,11 @@ export function importEncryptedBackup(backupJsonStr, passphrase) {
       return { ok: false, error: 'Backup payload is malformed.' };
     }
     const normalized = normalizeVaultPayload(parsed);
-    // Merge repositories cleanly without wiping unrelated local settings
+    // Merge global defaults and repositories cleanly without wiping unrelated local settings
+    vaultState.data.globalDefaults = {
+      ...(vaultState.data.globalDefaults || {}),
+      ...(normalized.globalDefaults || {})
+    };
     vaultState.data.repositories = {
       ...vaultState.data.repositories,
       ...normalized.repositories
@@ -899,7 +907,7 @@ export function upsertGlobalDefaults(updates = {}) {
   if (vaultState.locked) {
     return { ok: false, error: 'Vault is locked. Unlock Vault first.' };
   }
-  if (!vaultState.data) vaultState.data = { projects: {} };
+  if (!vaultState.data) vaultState.data = createDefaultVaultData();
   const existing = vaultState.data.globalDefaults || {};
   const next = { ...existing };
 
@@ -923,7 +931,8 @@ export function upsertGlobalDefaults(updates = {}) {
   else if (typeof updates.cfNamedTunnelToken === 'string' && updates.cfNamedTunnelToken.trim()) next.cfNamedTunnelToken = updates.cfNamedTunnelToken.trim();
 
   vaultState.data.globalDefaults = next;
-  saveVault();
+  const saved = saveVault();
+  if (!saved.ok) return saved;
   return { ok: true, defaults: getGlobalDefaults(false) };
 }
 

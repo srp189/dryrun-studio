@@ -3010,7 +3010,7 @@
       else toast(r.error || 'Retry failed', 'error');
     });
     $('cf-dash-btn').addEventListener('click', () => {
-      const acc = state.activeRepoProfile?.cfAccountId || '';
+      const acc = state.activeRepoProfile?.effectiveCfAccountId || state.activeRepoProfile?.cfAccountId || '';
       const proj = state.activeRepoProfile?.cfProjectName || '';
       window.open(acc && proj ? `https://dash.cloudflare.com/${acc}/pages/view/${proj}` : 'https://dash.cloudflare.com/', '_blank', 'noopener');
     });
@@ -3782,6 +3782,7 @@
           toast('Accounts & Domain defaults encrypted & saved!', 'success');
           await loadGlobalDefaultsIntoModal();
           if (typeof window.__refreshNamedDomainCard === 'function') window.__refreshNamedDomainCard();
+          if (typeof inspectSelectedDeployRepo === 'function') inspectSelectedDeployRepo();
         } else {
           toast((r && r.error) || 'Failed to save Global Defaults', 'error');
         }
